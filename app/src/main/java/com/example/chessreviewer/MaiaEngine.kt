@@ -26,14 +26,14 @@ class MaiaEngine(private val context: Context) {
         get() = File(context.applicationInfo.nativeLibraryDir, "liblc0.so")
 
     private val weights: File
-        get() = File(context.filesDir, "maia3-79m.onnx")
+        get() = File(context.filesDir, "maia3_79m.onnx")
 
     fun available(): Boolean = lc0.exists() && ensureWeights()
 
     private fun ensureWeights(): Boolean {
         val w = weights
         if (w.exists() && w.length() > 100_000L) return true
-        val names = listOf("maia3-79m.onnx", "maia-1900.pb.gz")
+        val names = listOf("maia3_79m.onnx", "maia-1900.pb.gz")
         for (name in names) {
             try {
                 context.assets.open(name).use { input ->

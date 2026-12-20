@@ -74,18 +74,13 @@ jobs:
           echo "Lc0 not found"; exit 1
         fi
 
-        # Maia3 ONNX weights
-        rm -f app/src/main/assets/maia3-79m.onnx
-        for url in \
-          "https://huggingface.co/UofTCSSLab/Maia3-79M/resolve/main/maia3-79m.onnx" \
-          "https://huggingface.co/UofTCSSLab/Maia3-79M/resolve/main/maia3_79m.onnx" \
-          "https://huggingface.co/UofTCSSLab/Maia3-79M/resolve/main/model.onnx"; do
-          echo "Trying $url"
-          if curl -fL -o app/src/main/assets/maia3-79m.onnx "$url"; then
-            break
-          fi
-        done
-        test -f app/src/main/assets/maia3-79m.onnx || { echo "Maia3 ONNX missing"; exit 1; }
+        # Maia3 ONNX weights (community mirror)
+        rm -f app/src/main/assets/maia3_79m.onnx app/src/main/assets/maia3_79m.onnx.json
+        curl -fL -o app/src/main/assets/maia3_79m.onnx \
+          "https://huggingface.co/cemoss17/maia3-onnx/resolve/main/maia3_79m.onnx?download=true"
+        curl -fL -o app/src/main/assets/maia3_79m.onnx.json \
+          "https://huggingface.co/cemoss17/maia3-onnx/resolve/main/maia3_79m.onnx.json?download=true" || true
+        test -f app/src/main/assets/maia3_79m.onnx || { echo "Maia3 ONNX missing"; exit 1; }
         ls -lh app/src/main/assets/ app/src/main/jniLibs/arm64-v8a/
 
     - name: Build Debug APK
