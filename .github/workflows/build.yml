@@ -1,5 +1,8 @@
 name: Build Real-Time Chess Reviewer App
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [ "main", "master" ]
@@ -92,9 +95,14 @@ jobs:
     - name: Build Debug APK
       run: gradle assembleDebug --stacktrace
 
-    - name: Upload APK Artifact
-      uses: actions/upload-artifact@v4
+    - name: Create Release and Upload APK
+      uses: softprops/action-gh-release@v2
       with:
-        name: ChessReviewer-Maia3
-        path: app/build/outputs/apk/debug/app-debug.apk
-        if-no-files-found: error
+        tag_name: v1.0-maia3-${{ github.run_number }}
+        name: Chess Reviewer Maia3 Build ${{ github.run_number }}
+        body: "APK hasil build otomatis dengan engine Maia3."
+        files: app/build/outputs/apk/debug/app-debug.apk
+        draft: false
+        prerelease: false
+      env:
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
