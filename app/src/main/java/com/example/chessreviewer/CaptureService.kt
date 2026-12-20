@@ -118,6 +118,7 @@ class CaptureService : Service() {
     @Volatile private var arrowTo = -1
     @Volatile private var arrowSpecs: List<ArrowSpec> = emptyList()
     private lateinit var maia: MaiaEngine
+    @Volatile private var analyzing = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -684,57 +685,53 @@ class CaptureService : Service() {
     }
 
     private fun runEngine() {
+        if (analyzing) return
         val pos = stablePos ?: return
         val fen = tracker.fen(pos)
-
-        if (maia.available()) {
-            setStatus("Maia thinking…")
-            val moves = maia.analyze(fen, 3)
-            if (moves.isNotEmpty()) {
-                val colors = intArrayOf(
-                    0xFF2ED573.toInt(),
-                    0xFFFFC312.toInt(),
-                    0xFFFF7F27.toInt(),
-                    0xFFFF4757.toInt()
-                )
-                val specs = moves.take(4).mapIndexedNotNull { idx, m ->
-                    val uci = m.uci
-                    if (uci.length < 4) return@mapIndexedNotNull null
-                    val from = (uci[1] - '1') * 8 + (uci[0] - 'a')
-                    val to = (uci[3] - '1') * 8 + (uci[2] - 'a')
-                    if (from !in 0..63 || to !in 0..63 || from == to) return@mapIndexedNotNull null
-                    ArrowSpec(
-                        from = from,
-                        to = to,
-                        color = colors[idx.coerceAtMost(colors.size - 1)],
-                        label = "${m.percent.toInt()}%",
-                        rank = idx
-                    )
+        analyzing = true
+        try {
+            if (maia.available()) {
+                setStatus("Maia3 thinking…")
+                val moves = maia.analyze(fen, 3)
+                if (moves.isNotEmpty()) {
+                    val colors = intArrayOf(0xFF2ED573.toInt(), 0xFFFFC312.toInt(), 0xFFFF7F27.toInt(), 0xFFFF4757.toInt())
+                    val specs = moves.take(4).mapIndexedNotNull { idx, m ->
+                        val uci = m.uci
+                        if (uci.length < 4) return@mapIndexedNotNull null
+                        val from = (uci[1] - '1') * 8 + (uci[0] - 'a')
+                        val to = (uci[3] - '1') * 8 + (uci[2] - 'a')
+                        if (from !in 0..63 || to !in 0..63 || from == to) return@mapIndexedNotNull null
+                        ArrowSpec(from, to, colors[idx.coerceAtMost(3)], "${m.percent.toInt()}%", idx)
+                    }
+                    if (specs.isNotEmpty()) {
+                        showArrows(specs)
+                        val top = moves.first()
+                        val side = if (tracker.blackToMove) "Black" else "White"
+                        setStatus("$side to move\nMaia3: ${top.uci} (${top.percent.toInt()}%)")
+                        return
+                    }
                 }
-                if (specs.isNotEmpty()) {
-                    showArrows(specs)
-                    val top = moves.first()
-                    val side = if (tracker.blackToMove) "Black" else "White"
-                    setStatus("$side to move\nMaia: ${top.uci} (${top.percent.toInt()}%)")
-                    return
-                }
+                setStatus("Maia3 gagal: ${maia.lastError.ifEmpty { "tidak ada output" }}")
+            } else {
+                setStatus("Maia3 tidak tersedia: ${maia.lastError}")
             }
-        }
 
-        if (!engine.available()) {
-            clearArrow()
-            setStatus("Engine tidak tersedia (Maia/Lc0 dan Stockfish tidak ada).")
-            return
+            if (!engine.available()) {
+                clearArrow()
+                return
+            }
+            setStatus("Stockfish thinking…")
+            val r = engine.analyze(fen)
+            if (r == null) {
+                clearArrow()
+                setStatus("The engine didn't answer. The position may be misread; try the Turn button.")
+                return
+            }
+            showArrow(r.best)
+            setStatus(describe(r, pos))
+        } finally {
+            analyzing = false
         }
-        setStatus("Stockfish thinking…")
-        val r = engine.analyze(fen)
-        if (r == null) {
-            clearArrow()
-            setStatus("The engine didn't answer. The position may be misread; try the Turn button.")
-            return
-        }
-        showArrow(r.best)
-        setStatus(describe(r, pos))
     }
 
     private fun describe(r: EngineResult, pos: CharArray): String {

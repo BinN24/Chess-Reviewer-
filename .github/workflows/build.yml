@@ -49,12 +49,11 @@ jobs:
         chmod +x app/src/main/jniLibs/arm64-v8a/libstockfish.so
         ls -l app/src/main/jniLibs/arm64-v8a/
 
-    - name: Download Lc0 (Android arm64) + Maia weights
+    - name: Download Lc0 (Android arm64) + Maia3 ONNX
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         mkdir -p lc0 app/src/main/jniLibs/arm64-v8a app/src/main/assets
-        # Unduh APK Android Lc0, ekstrak semua .so arm64-v8a
         for tag in $(gh release list -R LeelaChessZero/lc0 -L 30 --json tagName -q '.[].tagName'); do
           if gh release download "$tag" -R LeelaChessZero/lc0 -p '*android*.apk' -D lc0 2>/dev/null; then
             echo "Downloaded Lc0 APK from $tag"
@@ -72,14 +71,22 @@ jobs:
           chmod +x app/src/main/jniLibs/arm64-v8a/*.so
           echo "Lc0 arm64-v8a ready"
         else
-          echo "Lc0 not found, build continues with Stockfish fallback"
+          echo "Lc0 not found"; exit 1
         fi
-        # Unduh bobot Maia
-        curl -fL -o app/src/main/assets/maia-1900.pb.gz \
-          https://github.com/CSSLab/maia-chess/raw/master/maia_weights/maia-1900.pb.gz || \
-        curl -fL -o app/src/main/assets/maia-1900.pb.gz \
-          https://github.com/CSSLab/maia-chess/raw/main/maia_weights/maia-1900.pb.gz || true
-        ls -l app/src/main/assets/ app/src/main/jniLibs/arm64-v8a/
+
+        # Maia3 ONNX weights
+        rm -f app/src/main/assets/maia3-79m.onnx
+        for url in \
+          "https://huggingface.co/UofTCSSLab/Maia3-79M/resolve/main/maia3-79m.onnx" \
+          "https://huggingface.co/UofTCSSLab/Maia3-79M/resolve/main/maia3_79m.onnx" \
+          "https://huggingface.co/UofTCSSLab/Maia3-79M/resolve/main/model.onnx"; do
+          echo "Trying $url"
+          if curl -fL -o app/src/main/assets/maia3-79m.onnx "$url"; then
+            break
+          fi
+        done
+        test -f app/src/main/assets/maia3-79m.onnx || { echo "Maia3 ONNX missing"; exit 1; }
+        ls -lh app/src/main/assets/ app/src/main/jniLibs/arm64-v8a/
 
     - name: Build Debug APK
       run: gradle assembleDebug --stacktrace
@@ -87,6 +94,6 @@ jobs:
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: ChessReviewer-Maia
+        name: ChessReviewer-Maia3
         path: app/build/outputs/apk/debug/app-debug.apk
         if-no-files-found: error
