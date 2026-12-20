@@ -83,6 +83,12 @@ jobs:
         test -f app/src/main/assets/maia3_79m.onnx || { echo "Maia3 ONNX missing"; exit 1; }
         ls -lh app/src/main/assets/ app/src/main/jniLibs/arm64-v8a/
 
+    - name: Clean Gradle caches
+      run: rm -rf ~/.gradle/caches
+
+    - name: Build Debug APK
+      run: gradle assembleDebug --stacktrace
+
     - name: Build Debug APK
       run: gradle assembleDebug --stacktrace
 
