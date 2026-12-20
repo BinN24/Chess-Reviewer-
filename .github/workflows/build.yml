@@ -1,14 +1,14 @@
 name: Build Real-Time Chess Reviewer App
 
-permissions:
-  contents: write
-
 on:
   push:
     branches: [ "main", "master" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -74,10 +74,10 @@ jobs:
           chmod +x app/src/main/jniLibs/arm64-v8a/*.so
           echo "Lc0 arm64-v8a ready"
         else
-          echo "Lc0 not found"; exit 1
+          echo "Lc0 not found"
+          exit 1
         fi
 
-        # Maia3 ONNX weights (community mirror)
         rm -f app/src/main/assets/maia3_79m.onnx app/src/main/assets/maia3_79m.onnx.json
         curl -fL -o app/src/main/assets/maia3_79m.onnx \
           "https://huggingface.co/cemoss17/maia3-onnx/resolve/main/maia3_79m.onnx?download=true"
@@ -92,9 +92,6 @@ jobs:
     - name: Build Debug APK
       run: gradle assembleDebug --stacktrace
 
-    - name: Build Debug APK
-      run: gradle assembleDebug --stacktrace
-
     - name: Create Release and Upload APK
       uses: softprops/action-gh-release@v2
       with:
@@ -105,4 +102,4 @@ jobs:
         draft: false
         prerelease: false
       env:
-    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
