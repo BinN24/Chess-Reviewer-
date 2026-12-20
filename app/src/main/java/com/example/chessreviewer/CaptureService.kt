@@ -116,6 +116,8 @@ class CaptureService : Service() {
     @Volatile private var arrowVisible = false
     @Volatile private var arrowFrom = -1
     @Volatile private var arrowTo = -1
+    @Volatile private var arrowSpecs: List<ArrowSpec> = emptyList()
+    private lateinit var maia: MaiaEngine
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -124,6 +126,7 @@ class CaptureService : Service() {
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         prefs = getSharedPreferences("chess", MODE_PRIVATE)
         engine = StockfishEngine(this)
+        maia = MaiaEngine(this)
         secure = SecureCapture(this, cacheDir)
         whiteAtBottom = prefs.getBoolean("whiteBottom", true)
         arrowsOn = prefs.getBoolean("arrows", true)
@@ -682,13 +685,49 @@ class CaptureService : Service() {
 
     private fun runEngine() {
         val pos = stablePos ?: return
+        val fen = tracker.fen(pos)
+
+        if (maia.available()) {
+            setStatus("Maia thinking…")
+            val moves = maia.analyze(fen, 3)
+            if (moves.isNotEmpty()) {
+                val colors = intArrayOf(
+                    0xFF2ED573.toInt(),
+                    0xFFFFC312.toInt(),
+                    0xFFFF7F27.toInt(),
+                    0xFFFF4757.toInt()
+                )
+                val specs = moves.take(4).mapIndexedNotNull { idx, m ->
+                    val uci = m.uci
+                    if (uci.length < 4) return@mapIndexedNotNull null
+                    val from = (uci[1] - '1') * 8 + (uci[0] - 'a')
+                    val to = (uci[3] - '1') * 8 + (uci[2] - 'a')
+                    if (from !in 0..63 || to !in 0..63 || from == to) return@mapIndexedNotNull null
+                    ArrowSpec(
+                        from = from,
+                        to = to,
+                        color = colors[idx.coerceAtMost(colors.size - 1)],
+                        label = "${m.percent.toInt()}%",
+                        rank = idx
+                    )
+                }
+                if (specs.isNotEmpty()) {
+                    showArrows(specs)
+                    val top = moves.first()
+                    val side = if (tracker.blackToMove) "Black" else "White"
+                    setStatus("$side to move\nMaia: ${top.uci} (${top.percent.toInt()}%)")
+                    return
+                }
+            }
+        }
+
         if (!engine.available()) {
             clearArrow()
-            setStatus("Stockfish isn't inside this APK (libstockfish.so missing). Check the 'Download Stockfish' step of the build.")
+            setStatus("Engine tidak tersedia (Maia/Lc0 dan Stockfish tidak ada).")
             return
         }
-        setStatus("Thinking…")
-        val r = engine.analyze(tracker.fen(pos))
+        setStatus("Stockfish thinking…")
+        val r = engine.analyze(fen)
         if (r == null) {
             clearArrow()
             setStatus("The engine didn't answer. The position may be misread; try the Turn button.")
@@ -754,7 +793,8 @@ class CaptureService : Service() {
                 return
             }
             arrowVisible = true
-            if (arrowHasMove) v.setMove(arrowFrom, arrowTo, whiteAtBottom)
+            if (arrowSpecs.isNotEmpty()) v.setMoves(arrowSpecs, whiteAtBottom)
+            else if (arrowHasMove) v.setMove(arrowFrom, arrowTo, whiteAtBottom)
             val p = panel
             val plp = panelLp
             if (p != null && plp != null) {
@@ -810,10 +850,26 @@ class CaptureService : Service() {
         }
     }
 
+    private fun showArrows(specs: List<ArrowSpec>) {
+        if (!arrowsOn) {
+            clearArrow()
+            return
+        }
+        arrowSpecs = specs
+        arrowFrom = specs.first().from
+        arrowTo = specs.first().to
+        arrowHasMove = true
+        handler.post {
+            arrowView?.setMoves(specs, whiteAtBottom)
+            setArrowWindowVisible(true)
+        }
+    }
+
     private fun clearArrow() {
-        if (!arrowHasMove && arrowFrom == -1 && arrowTo == -1) return
+        if (!arrowHasMove && arrowFrom == -1 && arrowTo == -1 && arrowSpecs.isEmpty()) return
         arrowFrom = -1
         arrowTo = -1
+        arrowSpecs = emptyList()
         arrowHasMove = false
         handler.post {
             arrowView?.clear()

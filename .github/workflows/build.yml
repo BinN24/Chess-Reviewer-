@@ -25,6 +25,7 @@ jobs:
       uses: android-actions/setup-android@v3
       with:
         packages: platform-tools
+
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
       with:
@@ -48,12 +49,44 @@ jobs:
         chmod +x app/src/main/jniLibs/arm64-v8a/libstockfish.so
         ls -l app/src/main/jniLibs/arm64-v8a/
 
+    - name: Download Lc0 (Android arm64) + Maia weights
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        mkdir -p lc0 app/src/main/jniLibs/arm64-v8a app/src/main/assets
+        # Unduh APK Android Lc0, ekstrak semua .so arm64-v8a
+        for tag in $(gh release list -R LeelaChessZero/lc0 -L 30 --json tagName -q '.[].tagName'); do
+          if gh release download "$tag" -R LeelaChessZero/lc0 -p '*android*.apk' -D lc0 2>/dev/null; then
+            echo "Downloaded Lc0 APK from $tag"
+            break
+          fi
+        done
+        for f in lc0/*.apk; do
+          if [ -e "$f" ]; then
+            mkdir -p lc0/apk
+            unzip -o "$f" -d lc0/apk || true
+          fi
+        done
+        find lc0/apk -path '*arm64-v8a/*.so' -exec cp -v {} app/src/main/jniLibs/arm64-v8a/ \; 2>/dev/null || true
+        if [ -f app/src/main/jniLibs/arm64-v8a/liblc0.so ]; then
+          chmod +x app/src/main/jniLibs/arm64-v8a/*.so
+          echo "Lc0 arm64-v8a ready"
+        else
+          echo "Lc0 not found, build continues with Stockfish fallback"
+        fi
+        # Unduh bobot Maia
+        curl -fL -o app/src/main/assets/maia-1900.pb.gz \
+          https://github.com/CSSLab/maia-chess/raw/master/maia_weights/maia-1900.pb.gz || \
+        curl -fL -o app/src/main/assets/maia-1900.pb.gz \
+          https://github.com/CSSLab/maia-chess/raw/main/maia_weights/maia-1900.pb.gz || true
+        ls -l app/src/main/assets/ app/src/main/jniLibs/arm64-v8a/
+
     - name: Build Debug APK
       run: gradle assembleDebug --stacktrace
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: ChessReviewer.1.6
+        name: ChessReviewer-Maia
         path: app/build/outputs/apk/debug/app-debug.apk
         if-no-files-found: error
