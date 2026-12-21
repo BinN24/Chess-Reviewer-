@@ -712,6 +712,8 @@ class CaptureService : Service() {
                     }
                 }
                 setStatus("Maia3 gagal: ${maia.lastError.ifEmpty { "tidak ada output" }}")
+                clearArrow()
+                return
             } else {
                 setStatus("Maia3 tidak tersedia: ${maia.lastError}")
             }
@@ -724,7 +726,7 @@ class CaptureService : Service() {
             val r = engine.analyze(fen)
             if (r == null) {
                 clearArrow()
-                setStatus("The engine didn't answer. The position may be misread; try the Turn button.")
+                setStatus("Stockfish gagal. Maia: ${maia.lastError.ifEmpty { "?" }}")
                 return
             }
             showArrow(r.best)
