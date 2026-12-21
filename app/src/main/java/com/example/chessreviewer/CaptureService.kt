@@ -712,8 +712,7 @@ class CaptureService : Service() {
                     }
                 }
                 setStatus("Maia3 gagal: ${maia.lastError.ifEmpty { "tidak ada output" }}")
-                clearArrow()
-                return
+                // Jangan return — biarkan fallback ke Stockfish
             } else {
                 setStatus("Maia3 tidak tersedia: ${maia.lastError}")
             }
